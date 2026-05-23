@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Estadístico Avanzado</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="container">
+
+    <nav class="nav-bar">
+        <a href="/" class="active">📊 Estadísticas</a>
+        <a href="/probabilidad">🌳 Árbol de Probabilidad</a>
+        <a href="/contingencia">📋 Tabla de Contingencia</a>
+    </nav>
+
+    <header>
+        <h1>Análisis estadístico avanzado</h1>
+        <p style="color: var(--text-muted); margin-top: 0.5rem;">Carga tu dataset, selecciona variables y obtén insights al instante.</p>
+    </header>
+
+    <div class="panel">
+        <form method="POST" enctype="multipart/form-data">
+            <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 1rem; align-items: end;">
+                <div class="form-group">
+                    <label>1. Subir archivo CSV</label>
+                    <input type="file" name="archivo" {% if not columnas %}required{% endif %}>
+                    {% if columnas %}
+                    <small style="color: var(--accent); display: block; margin-top: 0.5rem;">Un archivo ya está cargado. Sube otro solo si deseas reemplazarlo.</small>
+                    {% endif %}
+                </div>
+                
+                {% if columnas %}
+                <div class="form-group">
+                    <label>2. Selecciona columna</label>
+                    <select name="columna">
+                        {% for col in columnas %}
+                            <option value="{{ col }}">{{ col }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>3. Tipo de Muestreo</label>
+                    <select name="muestreo">
+                        <option value="aleatorio_simple">Aleatorio Simple</option>
+                        <option value="sistematico">Sistemático</option>
+                        <option value="estratificado">Estratificado (Proporcional)</option>
+                        <option value="conglomerados">Conglomerados</option>
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+            
+            <div style="text-align: center; max-width: 300px; margin: 0 auto;">
+                <button type="submit">Procesar Datos</button>
+            </div>
+        </form>
+    </div>
+
+    {% if resultados %}
+    
+    <div style="margin-bottom: 2rem; text-align: center;">
+        <span class="badge">Muestreo: {{ resultados.tipo_muestreo | replace('_', ' ') | title }}</span>
+        <span class="badge">n = {{ resultados.n_muestra }}</span>
+    </div>
+
+    <!-- Sección de KPI's -->
+    <div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 2rem;">
+        <div class="metric-card">
+            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Media</div>
+            <div class="metric-value">{{ resultados.media }}</div>
+        </div>
+        <div class="metric-card">
+            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Media Geo.</div>
+            <div class="metric-value">{{ resultados.media_geo }}</div>
+        </div>
+        <div class="metric-card">
+            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Media Arm.</div>
+            <div class="metric-value">{{ resultados.media_arm }}</div>
+        </div>
+        <div class="metric-card">
+            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Asimetría</div>
+            <div class="metric-value">{{ resultados.asimetria }}</div>
+        </div>
+        <div class="metric-card">
+            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Curtosis</div>
+            <div class="metric-value">{{ resultados.curtosis }}</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid" style="margin-bottom: 2rem;">
+        <!-- Medidas de Dispersión / Posición General -->
+        <div class="panel" style="margin-bottom: 0;">
+            <h3>Medidas de Dispersión</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Tabla mostrando X, desviaciones, y métricas globales.</p>
+            <div class="table-responsive">
+                {{ resultados.tabla_disp|safe }}
+            </div>
+        </div>
+
+        <div class="panel" style="margin-bottom: 0;">
+            <h3>Medidas de Posición</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Cuartiles, Deciles y Percentiles representativos.</p>
+            <div class="table-responsive">
+                {{ resultados.tabla_pos|safe }}
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 2rem;">
+        <h3>Tabla de Frecuencias</h3>
+        <div class="table-responsive">
+            {{ resultados.tabla_frec|safe }}
+        </div>
+    </div>
+
+    <h2 style="margin-top: 3rem; text-align: center;">Visualización de Datos</h2>
+    <hr style="border: 0; height: 1px; background: rgba(255,255,255,0.1); margin-bottom: 2rem;">
+
+    <div class="graficos-grid">
+        <div class="panel">
+            <h4>Histograma</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.histograma }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h4>Gráfico Lineal</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.lineal }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h4>Gráfico de Barras (Frecuencias absolutas)</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.barras }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h4>Gráfico Circular</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.circular }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h4>Boxplot</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.boxplot }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+
+        <div class="panel">
+            <h4>Tendencia de Media Móvil</h4>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ resultados.tendencia_movil }}" onclick="openModal(this.src)" style="cursor: zoom-in;" title="Click para expandir">
+            </div>
+        </div>
+    </div>
+
+    {% endif %}
+</div>
+
+<!-- Modal para ver imágenes expandidas -->
+<div id="imageModal" class="modal" onclick="closeModal()">
+  <span class="close-modal" onclick="closeModal()">&times;</span>
+  <img class="modal-content" id="imgModalExpanded">
+</div>
+
+<script>
+    function openModal(src) {
+        var modal = document.getElementById("imageModal");
+        var modalImg = document.getElementById("imgModalExpanded");
+        modal.style.display = "flex";
+        modalImg.src = src;
+    }
+    
+    function closeModal() {
+        var modal = document.getElementById("imageModal");
+        modal.style.display = "none";
+    }
+</script>
+
+</body>
+</html>
